@@ -195,6 +195,8 @@ battery_config_model = api.model('BatteryConfig', {
     'c_min': fields.Float(required=True, min=0, description='Minimum charge power (W)'),
     'c_max': fields.Float(required=True, min=0, description='Maximum charge power (W)'),
     'c_active': fields.Boolean(required=False, description='Whether the device is charging at the start of the time horizon.'),
+    'c_enable_delay': fields.Float(required=False, min=0, description='Time a stopped charger needs to start (s)'),
+    'c_disable_delay': fields.Float(required=False, min=0, description='Time a started charger runs at least (s)'),
     'd_max': fields.Float(required=True, min=0, description='Maximum discharge power (W)'),
     'p_a': fields.Float(required=True, description='Monetary value per Wh at end of the optimization horizon'),
     'c_priority': fields.Integer(required=False, description='Charging and discharging priority compared to other batteries. 2 = highest priority.')
@@ -314,6 +316,8 @@ class OptimizeCharging(Resource):
                     c_min=bat_data['c_min'],
                     c_max=bat_data['c_max'],
                     c_active=bat_data.get('c_active', False),
+                    c_enable_delay=bat_data.get('c_enable_delay', 0.),
+                    c_disable_delay=bat_data.get('c_disable_delay', 0.),
                     d_max=bat_data['d_max'],
                     p_a=bat_data['p_a'],
                     c_priority=bat_data.get('c_priority', 0),

@@ -245,6 +245,8 @@ class BatteryConfig:
     s_cap: Optional[List[float]] = None  # State of charge held below s_max at a step (Wh), 0 for none
     c_priority: int = 0
     c_active: bool = False  # Whether the device is charging at the start of the horizon
+    c_enable_delay: float = 0.  # Time a stopped charger needs to start (s)
+    c_disable_delay: float = 0.  # Time a started charger runs at least (s)
 
 
 @dataclass
@@ -886,6 +888,9 @@ class Optimizer:
                     self.problem += (self.variables['c'][i][t] <= bat.c_max * self.time_series.dt[t] / 3600.
                                      * self.variables['z_c'][i][t])
 
+            if bat.c_min > 0:
+                self._add_delay_constraints(i, bat, rest_to_fill)
+
             # control battery charging from grid
             if not bat.charge_from_grid:
                 for t in self.time_steps:
@@ -906,6 +911,32 @@ class Optimizer:
                 # Charge constraint
                 self.problem += (self.variables['c'][i][t] <= bat.c_max * self.time_series.dt[t] / 3600.
                                  * (1 - self.variables['z_cd'][i][t]))
+
+    def _add_delay_constraints(self, i: int, bat: BatteryConfig, rest_to_fill: float):
+        """Keep a short step from holding a charge the charger cannot run that briefly.
+
+        Only steps shorter than a delay get rows, so on quarter hour steps this is the first step at most.
+        """
+        active = self.variables['z_c'][i]
+        step_start = np.concatenate(([0.], np.cumsum(self.time_series.dt)))
+
+        # a stopped charger acts on a start only once the enable delay has passed
+        if not bat.c_active:
+            for t in self.time_steps:
+                if step_start[t + 1] > bat.c_enable_delay:
+                    break
+                self.problem += (active[t] <= 0)
+
+        # a started charger runs at least the disable delay. A step that long holds it already at c_min,
+        # a shorter one keeps the following steps on, unless c_min fills the device before they begin
+        for t in self.time_steps:
+            previous = active[t - 1] if t else int(bat.c_active)
+            for k in range(t + 1, self.T):
+                runs_into_k = step_start[k] - step_start[t] < bat.c_disable_delay
+                full_before_k = bat.c_min * (step_start[k] - step_start[t]) / 3600. >= rest_to_fill
+                if not runs_into_k or full_before_k:
+                    break
+                self.problem += (active[k] >= active[t] - previous)
 
     def _add_circuit_constraints(self):
         """Limit the charge power sum of the batteries sharing a circuit. Discharging is not counted."""

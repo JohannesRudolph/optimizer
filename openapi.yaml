@@ -331,6 +331,24 @@ components:
                 start and interrupting it costs one.
               - False: (default) the device is idle and any charging starts a new session.
           example: true
+        c_enable_delay:
+          type: number
+          minimum: 0
+          default: 0
+          description: >
+            Time a stopped charger needs to start, in seconds, e.g. the loadpoint's enable delay.
+            A device that is not active cannot charge in a time step that ends before this time.
+            Applies only with c_min > 0.
+          example: 60
+        c_disable_delay:
+          type: number
+          minimum: 0
+          default: 0
+          description: >
+            Time a started charger runs at least, in seconds, e.g. the loadpoint's disable delay.
+            A charge that starts in a time step shorter than this continues into the following steps
+            with at least c_min over this time, or until the device is full. Applies only with c_min > 0.
+          example: 180
         d_max:
           type: number
           minimum: 0
